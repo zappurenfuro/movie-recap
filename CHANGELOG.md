@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
+
+- Require agent-owned review of every final narrated export before uploading, including normal-speed audiovisual review when supported and a documented alternative covering complete decoding, ASR, script comprehension and timed scene inspection otherwise. Fix narration that gets ahead of the footage and recheck corrected exports; routine review is not delegated to the user.
+- Link each published YouTube Short to its matching full recap with Related video, verify the saved selection and keep upload records private.
 
 - Use exactly three distinct thumbnails in a thumbnail-only A/B test for authorized long-form YouTube uploads, keeping the title fixed and verifying the saved test status. Use the preferred default if testing is unavailable.
 - Preserve the original edit when Studio reports a regional block affecting strictly less than 10% of the overall audience. Ask when audience impact is unavailable; do not infer it from country counts.
