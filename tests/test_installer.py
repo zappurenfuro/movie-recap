@@ -114,6 +114,8 @@ class InstallerTests(unittest.TestCase):
             folder = self.project / app / 'skills/movie-recap'
             self.assertEqual((folder / 'scripts/run_jobs.py').read_bytes(), (REPO / 'scripts/run_jobs.py').read_bytes())
             self.assertTrue((folder / 'references/production.md').is_file())
+            for bundled in ('scripts/render_drama_short.py', 'references/drama-short-recap.md'):
+                self.assertEqual((folder / bundled).read_bytes(), (REPO / bundled).read_bytes())
         helper = self.project / '.agents/skills/movie-recap/scripts/run_jobs.py'
         helper.write_text('custom helper', encoding='utf8')
         with self.assertRaises(SystemExit):

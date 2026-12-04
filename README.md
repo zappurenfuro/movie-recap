@@ -2,7 +2,7 @@
 
 [Download the latest release](https://github.com/zappurenfuro/movie-recap/releases/latest)
 
-A skill for Claude Code and Codex that turns a local movie or episode into a full narrated recap and a short Instagram Reel, with separate subtitles, thumbnail frames, and upload copy.
+A skill for Claude Code and Codex that makes a full narrated recap and a square YouTube Short or Instagram Reel from a local film or episode. You can request either format separately.
 
 ```text
 Claude Code: /movie-recap Lucky
@@ -34,7 +34,7 @@ YouTube publishing. No author's channel, branding or account is bundled. See
 
 ### Install from a terminal
 
-Requires 64-bit Python **3.11, 3.12, or 3.13**, internet access for initial setup, and Claude Code or Codex. Git is only needed for the clone option. On systems where Python is named `python3`, substitute it for `python` below. No administrator access or GPU is required for the default CPU runtime.
+Requires 64-bit Python **3.11, 3.12, or 3.13**, internet access for initial setup, and Claude Code or Codex. Git is only needed for the clone option. On systems where Python is named `python3`, substitute it for `python` below. Setup runs its local speech checks on CPU and requires no administrator access. Rendering uses a working hardware encoder when available.
 
 Clone this repository and run the installer:
 
@@ -51,7 +51,7 @@ python install.py --target claude
 python install.py --target codex
 ```
 
-The installer creates a shared runtime in `~/.movie-recap/runtime-v1`, installs the Python dependencies, downloads Kokoro and Whisper models, and generates a short narrated test video. It installs the skill only after runtime checks pass, and places a `runtime.json` beside each installed `SKILL.md` so the agent knows the exact executable and model paths. It does not modify system PATH, install CUDA drivers, upload your films, or start a movie recap.
+The installer creates an isolated media runtime, downloads the full-recap narrator and Whisper models, and runs media and speech checks before installing the skill. Each installation gets a private `runtime.json` with the verified paths. The square Short uses the bundled drama workflow, a separate narrator, and the included picture renderer.
 
 Before any installation writes or downloads, it prints the plan and asks for
 permission. First setup also asks separately about automatic YouTube uploads.
@@ -115,14 +115,14 @@ The agent still needs permission to access the repository and write to the relev
 ## What setup installs
 
 - An isolated Python virtual environment, separate from global/user packages.
-- FFmpeg through the platform-specific `imageio-ffmpeg` wheel; PyAV supplies media probing, so a separate `ffprobe` executable is not required or installed.
-- NumPy, Pillow, PyAV, ONNX Runtime, kokoro-onnx, faster-whisper and Hugging Face download support. Primary versions are in `requirements-runtime.txt`; resolved versions are recorded in `runtime.json`.
+- FFmpeg for rendering, with ffprobe when available and PyAV for probing. The isolated runtime can use the platform binary shipped by `imageio-ffmpeg`.
+- NumPy, Pillow, edge-tts, PyAV, ONNX Runtime, kokoro-onnx, faster-whisper and Hugging Face download support. Primary versions are in `requirements-runtime.txt`; resolved versions are recorded in `runtime.json`.
 - The Kokoro v1.0 ONNX model and voice data, with `am_michael` selected by the skill. Both downloads have pinned SHA-256 checksums.
 - A pinned multilingual Whisper base model for source-film dialogue and an English base model for narration alignment. The default narration is English. Speech-recognition results still need checking against the actual footage and available subtitles.
 
-The installer checks TTS output, H.264/AAC encoding and decoding, English word timing, and multilingual-model loading with an English test sentence. It records successful setup in `runtime.json`; it does not claim to test every language.
+The installer checks speech and media dependencies, full-recap narration, H.264/AAC encoding and decoding, and Whisper word alignment. The Short uses `edge-tts` to send its authored narration text to Microsoft during production. Network access to Microsoft is required for that voice. Setup records the local checks in `runtime.json`.
 
-Use a local agent session with shell execution and access to the movie folder. A GPU is optional; CPU processing is slower but requires no CUDA setup. The skill must use the installed runtime paths rather than asking you to activate its environment manually. Paid services are not used by this installer.
+Use a local agent session with shell execution and access to the movie folder. Picture rendering tries hardware H.264 encoding first and falls back to software. The local speech runtime works on CPU. The skill must use the installed runtime paths rather than asking you to activate its environment manually. Paid services are not used by this installer.
 
 ### Platform notes and troubleshooting
 
@@ -170,7 +170,7 @@ The installer includes `scripts/run_jobs.py`, a dependency-aware command runner 
 
 **Full recap:** at least ten minutes, complete story coverage, conversational storytelling, measured 1.10x narration, 1920 x 1080 output, separated source excerpts generally around four seconds, occasional stable hard-zoom holds, and no original-film audio. Give important actions and explanations room to land. Default picture styling includes a final centered 1.10x zoom and horizontal flip. These are editing choices, not copyright clearance. No logo or burned-in captions. For authorized uploads, retain the original edit when Studio reports a regional block affecting strictly less than 10% of the overall audience. Ask before proceeding when audience impact is unavailable. Larger or worldwide blocks can receive a separately reviewed fallback; no edit guarantees claim removal.
 
-**Reel / Short:** 45–75 seconds on a 1080 x 1920 vertical canvas, a proportionally reframed central picture, a selected hook above and readable timed captions below. Calmer moving shots, consistent narration, and a cutoff before the climax's outcome. Includes matching versions with and without narration. No promised second part.
+**Short and Reel.** One 2–3 minute square cut follows a complete story from the film. It uses natural Edge TTS narration, selected original-dialogue breaks, a quiet music bed and burned-in lower-third captions. By default, the same reviewed master serves both short-form destinations. The drama workflow and GPU-first renderer come in the package.
 
 ```text
 Lucky-Full-Recap/
@@ -184,15 +184,13 @@ Lucky-Full-Recap/
     thumbnail-03.png through thumbnail-10.png
 
 Lucky-Reel-Recap/
-  Lucky-recap-with-narration.mp4
-  Lucky-recap-without-narration.mp4
-  narration.txt
-  Lucky-narration-TTS.srt
-  Lucky-captions-display.srt
-  instagram-copy.txt
+  Lucky-drama-short.mp4
+  Lucky-script.txt
+  Lucky-captions.ass
+  upload-copy.txt
 ```
 
-TTS subtitles use natural speaking phrases; display subtitles use short readable cues without changing the narration. YouTube copy includes titles, description, chapters, tags, and thumbnail notes. Instagram copy includes a description, hashtags, and the selected on-screen hook. Ten distinct actual film frames are cropped to 1280 x 720; the agent selects three distinct options for thumbnail-only YouTube A/B testing against one fixed headline, plus a preferred default if testing is unavailable.
+The full recap comes with separate natural-phrase and display subtitles. Its YouTube upload sheet includes three original headline options informed by high-performing recaps of the same movie. The agent selects the strongest fit for the actual opening and thumbnail, and saves the other two for a later request. Ten source stills are delivered. For an authorized long-form upload, three distinct thumbnails are tested against that one fixed headline. The Short comes with editable ASS captions and separate YouTube and Instagram copy.
 
 Quiet separate music may be included. The optional Undertow credit block is supplied for users who manually add that song; the song itself is not bundled or automatically inserted.
 

@@ -1,6 +1,6 @@
 ---
 name: movie-recap
-description: Create a full narrated movie recap and a short Instagram Reel from a user-supplied local film or episode, including subtitles, thumbnails, and upload copy. Use when asked to run movie-recap or produce these recap packages from local footage.
+description: Create a full narrated movie recap and a square drama Short from a local film or episode. Use for either format or both, with captions, upload copy and full-recap thumbnails.
 ---
 
 # Movie recap
@@ -19,9 +19,7 @@ Claude Code: `/movie-recap Lucky`.
 Codex: `$movie-recap Lucky` (or select this skill in the host's skill picker).
 A quoted video path or folder also works. Read the title/path and optional scope from the invocation message. Claude Code arguments: $ARGUMENTS. If that token is not expanded by the host, use the user's actual message, not the literal token as a filename.
 
-Default: finish BOTH the full recap and the Reel, including the files below. Treat this as an instruction to execute the work, not just write a script, outline, or editing plan. Full-only or Reel-only applies only when the user explicitly requests it. Do not start rendering merely because someone asks to inspect, install, explain, or modify this skill.
-
-This file contains both current recap templates, consolidated without obsolete preference history. Full-only editing rules must never leak into the Reel. Explicit current user instructions override these defaults. Do not change the source templates or other movie projects during a normal run.
+A movie or episode request produces both Part A (the full story) and Part B (one square Short) by default. “Full only” or `--full-only` runs Part A. “Short only”, “Reel only”, `--short-only` or `--reel-only` runs Part B. Resolve a single source and share this run’s fresh inspection between the two edits. Each format has its own script, voice and timeline. For a request to inspect, install or edit the skill, perform that task without starting production.
 
 ## First setup and private publishing preferences
 
@@ -34,20 +32,20 @@ Before a production run, resolve private setup and publishing preferences as des
 1. Start in the user's selected project folder. Search for supplied local video files (`.mkv`, `.mp4`, `.mov`, `.m4v`, `.webm`, `.avi`) and sidecar subtitles. Prefer an explicit supplied path. For a title such as Lucky, match filenames and relevant subfolders, ignoring punctuation/case and common release suffixes.
 2. Exclude previous recap exports, trailers, samples, thumbnails and temporary work from source selection. Probe candidate media before choosing; do not pick a file merely because it is longest. Verify identity from footage, credits and subtitles.
 3. If there is exactly one plausible source for the requested title, proceed without asking. If Lucky matches multiple episodes, or two different films remain plausible, ask one concise question identifying the candidates. Do not silently combine episodes or select an arbitrary one. With no title, use the sole clear source; otherwise ask. If no source exists, report where you looked and request its path. Do not download a film automatically.
-4. Keep the source unchanged. Create new `<Title>-Full-Recap` and `<Title>-Reel-Recap` folders beside the source. If either already exists, choose a consistent unused `-Edit-2`, `-Edit-3`, etc. pair rather than overwriting previous work. Use the episode identifier in names when applicable.
+4. Create the requested `<Title>-Full-Recap` and/or `<Title>-Reel-Recap` folders beside the source. Use a consistent unused `-Edit-2`, `-Edit-3`, etc. suffix when needed to preserve an existing edit. Include the episode identifier when applicable.
 5. Create a scoped task work folder outside the final folders. Read applicable project instructions, but keep the two mode contracts separate. Do not overwrite an unrelated existing AGENTS.md. If project instructions need persisting, keep them at the source root or within a separate task workspace, not among lean final outputs.
 
 ## Tools, voice and actual execution
 
 ### Automatically installed runtime
 
-Before searching global tools, read `runtime.json` next to this installed SKILL.md. Follow its `manifest_path` and reread the shared manifest; require `status: ready`. Use its absolute `python`, `ffmpeg`, `kokoro_model`, `kokoro_voices`, `source_whisper_model` (multilingual source-film recognition), and `whisper_model` (English narration alignment) paths. These paths remove any need for users to activate a virtual environment or locate models manually. Use PyAV from this Python environment for probing; the installer does not provide a separate ffprobe executable. Prefer CPU by default and only use an available GPU after verifying it works.
+Open the installed `runtime.json` and follow `manifest_path` to the shared ready manifest. Use the verified Python and media tools. Part A uses the Kokoro model and voices, and both formats can use the multilingual and English Whisper models for source recognition and word alignment. For a Short-only run with user-supplied tools, check just the Short dependencies listed in its guide.
 
 If the pointer is absent, also check `~/.movie-recap/runtime-v1/runtime.json`, then perform the portable discovery below. If the shared manifest is absent, stale, or not ready, explain the actual setup error and direct the user to run this repository's `python install.py --target claude` or `--target codex` (with `--update` when replacing a skill). If the user has asked you to set up dependencies and the repository is available, run the installer yourself. Do not report a successful setup merely because a manifest file exists; check the referenced executables/models. Never include runtime.json in a public repository because it contains machine-specific paths.
 
-This is an agent workflow, not a standalone video-rendering program. Inspect and reuse compatible production helpers before authoring missing editing logic. Discover FFmpeg/ffprobe (or PyAV probing), Python, a TTS engine and ASR/alignment tools. Probe a short encode before committing to a long render. Use compatible CPU encoding if NVENC is unavailable. Never claim a completed video when only text instructions were produced.
+Use hardware H.264 picture encoding when a short local encode and decode pass with the intended settings. Prefer NVIDIA NVENC where available, or another quality-matched hardware H.264 encoder verified on the machine. Keep H.264 High, yuv420p, square pixels and the intended frame rate. Use software H.264 if hardware encoding fails and record the encoder actually used. Final audio muxes can stream-copy compatible picture. Picture encoding is separate from CPU/GPU model inference.
 
-Default narrator: local Kokoro `am_michael`, English, synthesized at 1.00x. Full: apply exactly one `atempo=1.10` adjustment. Reel: prefer 1.00x, shorten the script before considering up to 1.30x. Do not silently switch voices between outputs or claim an exact Instagram voice. Reuse installed models; ask before paid services. If required local execution or a usable voice is unavailable, report the specific blocker without pretending a standalone SKILL.md installs those capabilities. The repository installer provides automatic setup.
+The full recap uses Kokoro `am_michael` at 1.00× synthesis with exactly one `atempo=1.10` adjustment. The square Short uses the voice, pauses and original-dialogue breaks in the [drama Short guide](references/drama-short-recap.md). Edge TTS sends the authored narration text to Microsoft over the network. Respect the user’s privacy and service preferences. Ask before using paid alternatives.
 
 Portable dependency discovery:
 - Locate Python and FFmpeg/ffprobe from the active environment or user-supplied paths. If installed, `imageio_ffmpeg.get_ffmpeg_exe()` can locate an FFmpeg binary.
@@ -68,19 +66,19 @@ Portable dependency discovery:
 ## Shared production workflow
 
 1. Probe source streams, duration, active dimensions, frame rate, audio language and subtitles. Read dialogue and sample the entire story including its ending. Use local ASR if usable subtitles are missing; visually verify important actions rather than trusting ASR guesses. Distinguish dreams, flashbacks, legends and uncertain outcomes from actual events. Web research may corroborate film identity/year; never replace footage analysis with a plot guess.
-2. Write plain, specific English narration with accurate cause and effect. Avoid AI slogans, stacked dramatic fragments, invented dialogue and repetitive filler. Build a source-time map with exact passages for each narrated event. Full covers the complete story. Reel establishes context and stops at the beginning of the climax, with its own script and spoiler cutoff.
-3. Synthesize complete paragraphs or natural sentences, not short display-caption fragments. Join them into continuous narration with natural breathing pauses. Measure the actual adjusted speech, then build the picture timeline. Preserve syllables and don't stretch audio to fit arbitrary shot durations.
+2. Write plain, specific English narration with accurate cause and effect. Avoid AI slogans, stacked dramatic fragments, invented dialogue and repetitive filler. Build a source-time map with exact passages for each narrated event. Full covers the complete story. The Short tells one self-contained sequence with its own choice, turn and payoff.
+3. Synthesize complete paragraphs or natural sentences, not short display-caption fragments. Join them into natural passages. Reserve the Short’s original-dialogue breaks as you lock its timeline. Measure the actual adjusted speech, then build the picture timeline. Preserve syllables and don't stretch audio to fit arbitrary shot durations.
 4. Align words to the generated voice. Audit omissions, proper names and unexpected speech. With faster-whisper, avoid supplying the entire expected script as `initial_prompt`; it can hallucinate words or skip openings. If audio decoding fails because of a PyAV API mismatch, use FFmpeg to decode mono 16 kHz PCM and pass a NumPy array to Whisper. Inspect low-confidence results instead of accepting fabricated word timestamps.
 5. Keep a temporary edit manifest containing source in/out, output start/end, narration phrase anchors, freeze points and transforms. Place named actions at their spoken phrase or slightly before. Inspect intermediate action frames and rendered shot boundaries. Never cover 'they kiss' with a frozen hug or 'searching CCTV' with an unrelated shot until several seconds later.
-6. Render the full recap using Part A and the Reel using Part B; independent work may overlap within machine limits. Reuse only the current run's fresh source analysis, not the full recap's transformed picture. Keep timing frame-accurate with a consistent CFR, explicit frame counts and concat durations. Check same-run cached renders against current script, source selection and settings; invalidate changed clips instead of reusing stale files. Encode compatible picture batches once and stream-copy their assembly where possible; reuse the Reel picture stream for its two mixes. Rerender only affected batches when a correction permits, then recheck the final assembled export.
+6. Render the full recap using Part A and the Reel using Part B; independent work may overlap within machine limits. Reuse only the current run's fresh source analysis, not the full recap's transformed picture. Keep timing frame-accurate with a consistent CFR, explicit frame counts and concat durations. Check same-run cached renders against current script, source selection and settings; invalidate changed clips instead of reusing stale files. Encode compatible picture batches once and stream-copy their assembly where possible. Rerender only affected batches when a correction permits, then recheck the final assembled export.
 7. Mix clear narration with a quiet separate appropriate bed. A restrained original synthesized underscore is acceptable. Do not add Undertow automatically. Explicit audio mapping must exclude all film audio from the full export. Use H.264 High, yuv420p, CFR, square pixels, AAC-LC stereo (48 kHz is suitable), and MP4 faststart for both modes.
-8. Generate natural-phrase TTS SRT and short display SRT independently from the same narration words and measured timings. Use the shared subtitle rules from Part A for both; its no-original-audio/full-only export restrictions do not override Part B. Preserve every word, punctuation and order. Supply upload copy and thumbnails as specified.
-9. Validate complete decoding, expected frame count/duration, dimensions, codec profile, audio headroom, nonoverlapping SRT timing and exact script reconstruction. Audit every full clip's total duration and noncontinuous source selection. Compare the two Reel picture streams/timings. Inspect thumbnails and narrated actions. Complete the mandatory agent-owned review below before any upload, using its documented alternative when continuous audiovisual perception is unavailable. Do not delegate routine review to the user.
+8. For the full recap, align narration and produce the two SRTs specified in Part A. For the Short, prepare timed cues for narration and quoted dialogue, burn them into the square master and retain the editable ASS file.
+9. Decode each requested export completely. Verify dimensions, duration, frame count, audio headroom and action-to-phrase sync. Check the full recap’s two SRTs, thumbnail stills and noncontinuous edits. Check the Short’s quoted dialogue, caption placement and final audio mix against its script. Complete the agent-owned review below before any upload.
 10. Only after verification, clean task-generated temporary files using an explicitly verified path within the task project. Preserve sources, previous edits, shared tools/models, instructions and deliverables. Do not remove shared caches. If cleanup is blocked by the host, do not retry through another shell or language to bypass the block; report the retained location and reason. Never publish, upload or dispute claims without explicit authorization.
 
 ## Final package contract
 
-Replace `<Title>` with the verified film/episode label. Default delivery has THREE MP4s total: one full and two Reel versions.
+Use the verified film or episode label for `<Title>`. A paired run delivers two finished MP4s.
 
 ```text
 <Title>-Full-Recap/
@@ -93,15 +91,13 @@ Replace `<Title>` with the verified film/episode label. Default delivery has THR
     thumbnail-02.png
     thumbnail-03.png through thumbnail-10.png
 <Title>-Reel-Recap/
-  <Title>-recap-with-narration.mp4
-  <Title>-recap-without-narration.mp4
-  narration.txt
-  <Title>-narration-TTS.srt
-  <Title>-captions-display.srt
-  instagram-copy.txt
+  <Title>-drama-short.mp4
+  <Title>-script.txt
+  <Title>-captions.ass
+  upload-copy.txt
 ```
 
-Do not create a full-recap no-narration video or empty original-audio SRT. Full upload copy is mandatory in this combined workflow, not optional. Do not add a logo, watermark or channel branding unless the user explicitly requests it and supplies the asset. SKILL.md carries the editorial instructions; locally available rendering and voice tools are still needed.
+Do not create a full-recap no-narration video or empty original-audio SRT. Full upload copy is mandatory in this combined workflow, not optional. Do not add a logo, watermark or channel branding unless the user explicitly requests it and supplies the asset. Install the complete package so the Short guide and renderer are available.
 
 ## Part A — Full recap
 
@@ -222,7 +218,7 @@ Do not create a full-recap no-narration video or empty original-audio SRT. Full 
 
 ## Thumbnail stills: mandatory for full recaps
 
-- Research recognizable scenes before choosing a thumbnail. Look for specific moments highlighted by the distributor, filmmakers or documented audience edits. Locate the shot in the supplied film and compare nearby frames at phone size for a clear face, expression and story detail. Cite the evidence in editing notes when calling a moment viral.
+- Research successful long-form recaps of the same film/year or episode while researching titles. Inspect the visible thumbnails, view counts, upload ages and channel baselines where available. Identify the subject, expression, object or action at phone size, then locate a corresponding scene in the supplied footage. Extract a fresh frame and use its actual composition. If the reference is altered, use the nearest truthful image from the film. Record reference URLs and timestamps in editing notes. When comparable thumbnails are scarce, use strong recognizable scenes from the source.
 - Deliver ten distinct, upload-ready source stills named thumbnail-01 through thumbnail-10 in the thumbnails folder. Scout more than ten candidates across the film, then compare them at mobile-feed size. Favor an image that tells the title story on its own: a person facing the threat, a striking action or reveal, or a clue large enough to recognize. Crop deliberately to keep faces, gestures and the key object readable together. Choose ten different compositions and story moments, including a strong spoiler-light option. A dim conversation close-up or tiny distant subject needs a specific visual reason to make the set.
 - Use actual source-film frames and deliver upload-ready YouTube thumbnails in exact 16:9 dimensions. Default to 1280x720 pixels for these film-frame exports; use a larger 16:9 size when useful source detail supports it. Crop and, when needed, zoom/reposition around the main subject before resizing. Do not stretch the image or retain cinematic black bars; keep faces and essential action inside the crop.
 - Keep each thumbnail below 2 MB for compatibility with mobile uploads. Use optimized PNG, or high-quality JPG if necessary to meet that size; reflect the actual extension in the handoff. Verify dimensions, aspect ratio, file size, image decoding and the final composition for all ten options.
@@ -233,13 +229,13 @@ Do not create a full-recap no-narration video or empty original-audio SRT. Full 
 
 ## Mandatory agent-owned review before uploading
 
-- Own the review, corrections and upload decision for every narrated full recap and vertical Short/Reel. Do not ask the user to watch every export or confirm a routine review pass. After the checks below pass and identified issues are fixed, proceed under the existing publishing authorization without another approval request. A user-requested manual review or hold still takes precedence.
+- Own the review, corrections and upload decision for every narrated full recap and square Short/Reel. Do not ask the user to watch every export or confirm a routine review pass. After the checks below pass and identified issues are fixed, proceed under the existing publishing authorization without another approval request. A user-requested manual review or hold still takes precedence.
 - When tools can actually perceive moving picture and audible narration together, review the entire finished export at normal 1.0x player speed, without skipping. This is its intended delivery speed, not undoing the narration's production speed adjustment. Contiguous review sessions are acceptable when coverage is recorded.
-- When continuous audiovisual perception is unavailable, perform an agent review using the available tools instead: decode the complete export; verify audio levels, duration, frame counts and subtitle integrity; compare ASR of the finished narration with the complete script and investigate omissions, extra speech and pronunciation concerns; review the entire script for cause and effect and pacing; inspect the rendered shot sequence across the whole timeline with timed captions or phrase anchors. Inspect frames at each concrete narrated action and its surrounding cut, sampling within shots as needed to catch delayed actions or internal source cuts. Use targeted motion/audio review where supported. Contact sheets alone are insufficient for exact action timing. Resolve suspicious ASR results with focused checks rather than accepting hallucinations or blindly trusting a similarity score. These checks authorize proceeding under the user's preference, but are not equivalent to a continuous watch/listen pass.
+- When continuous audiovisual perception is unavailable, perform an agent review using the available tools instead: decode the complete export; verify audio levels, duration, frame counts and subtitle integrity; compare ASR of narration passages with the script, check original dialogue separately against the film and quoted captions, and investigate unexpected speech; review the entire script for cause and effect and pacing; inspect the rendered shot sequence across the whole timeline with timed captions or phrase anchors. Inspect frames at each concrete narrated action and its surrounding cut, sampling within shots as needed to catch delayed actions or internal source cuts. Use targeted motion/audio review where supported. Contact sheets alone are insufficient for exact action timing. Resolve suspicious ASR results with focused checks rather than accepting hallucinations or blindly trusting a similarity score. These checks authorize proceeding under the user's preference, but are not equivalent to a continuous watch/listen pass.
 - Judge whether a first-time viewer can follow who is acting, where the story is, and how each event causes the next. Check spoken references against the actual visible action, including changes within a sentence. Introduce the relevant person, object or context just before or as it is mentioned, and show the named action at its spoken phrase. A shot from the correct scene is insufficient if the action itself happens several seconds later.
 - Record each mismatch with the output timestamp, spoken phrase, visible action and correction. Fix narration that gets ahead of the footage by adjusting the source in-point, choosing a better excerpt or moving the cut to the phrase. Where the sentence packs in more events than viewers can follow, rewrite or space the narration naturally and regenerate the affected voice and captions. Do not apply a blanket audio delay, speed up the whole video or add unrelated footage to conceal local timing errors. Preserve each format's existing clip and noncontinuous-edit rules.
 - Rerender affected batches when possible, assemble the corrected final export, and recheck subtitles and technical integrity. Review each correction with the preceding and following story beats, then assess the final export using the applicable method above. Repeat until identified timing and comprehension problems are resolved. Fallback edits and replacement uploads require the same review.
-- Keep a concise private review record in the project work area: exact export path and SHA-256, actual review method, coverage and sampled timestamps, timecoded issues and their resolution, limitations, and upload-readiness decision. Distinguish a complete audiovisual pass from an agent review using technical checks, ASR and timed frame inspection; do not label the latter as watched/listened or claim continuous coverage from elapsed playback time. Any subsequent picture, narration or timing change invalidates the affected checks and requires review of the new export. The identical narrated vertical file shared by Shorts and Instagram needs one review, not separate platform reviews.
+- Keep a concise private review record in the project work area: exact export path and SHA-256, actual review method, coverage and sampled timestamps, timecoded issues and their resolution, limitations, and upload-readiness decision. Distinguish a complete audiovisual pass from an agent review using technical checks, ASR and timed frame inspection; do not label the latter as watched/listened or claim continuous coverage from elapsed playback time. Any subsequent picture, narration or timing change invalidates the affected checks and requires review of the new export. The identical narrated square master shared by Shorts and Instagram needs one review, not separate platform reviews.
 - The agent review is an upload gate, including private or unlisted uploads for platform checks. Lack of continuous audiovisual tooling alone is not a reason to stop or ask for user watch-throughs: finish the alternative checks, record the limitation honestly, then upload if ready. Do not upload with known unresolved synchronization, speech or export defects. Attempt repairs autonomously; ask only for a concrete blocker requiring user action, such as sign-in, missing source material or a publishing decision outside the standing authorization. This review policy does not expand upload destinations or authorize copyright disputes.
 
 ## Full recap uploads
@@ -259,11 +255,18 @@ For every authorized YouTube upload, open Show more. Explicitly select No for pa
 - Save the Short and reopen its details to verify the saved Related video selection points to the correct full video. Record the result with the private publishing status and report any failure or unavailable feature; do not claim the link is set merely because the picker was opened.
 - If either upload is pending, blocked from publication, or absent in a single-format run, leave the link pending rather than selecting an unrelated or older video. Resume after the matching full recap is published. Do not change account eligibility settings to unlock the feature without authorization. This rule applies to YouTube Shorts only, not Instagram Reels.
 
+## Research and write full-recap YouTube titles
+
+1. For each new full recap, look for three high-performing long-form recaps of the same film and year or the same episode. Verify the match on each video page. For each reference, record the URL, channel, upload date, observed views, research date and the scene or dilemma its title sells. Consider age and performance against the channel’s usual uploads when those figures are available.
+2. Write exactly three original titles in everyday language, each within YouTube’s 100-character limit. Give each a different reason to click, drawn from the actual edit. One might follow a decision, another a relationship under pressure, and another a strange rule with a consequence. Read each aloud. Write from the footage using your own phrasing, and discard any draft that copies or lightly paraphrases a reference. If fewer than three references are available, record the gap and still write all three titles from the film.
+3. Choose the title a first-time viewer can grasp most easily alongside the thumbnail. Check that the opening delivers its promise and the wording leaves a real question for the story to answer. Rank by that fit and the strength of the writing. Competitor view counts belong in the research notes.
+4. In `youtube-upload.txt`, label option 1 **Upload title** and options 2 and 3 **Saved alternatives**. Keep research notes separate from the copy-ready description. Publish option 1 and hold it fixed across the A/B test of exactly three thumbnails. Keep the two alternatives for a later user-requested change. This workflow applies to future full recaps.
+
 ## YouTube upload package template
 
 Always provide and save `youtube-upload.txt` containing:
 
-1. Write one recommended YouTube headline and three alternatives under 100 characters each. Pitch the strangest true part of the movie the way you would tell a friend who has never heard of it. Use the person's role or relationship, a concrete action, and the detail that makes their predicament worth clicking. Clickbait and playful exaggeration are welcome when the events, scale, and stakes hold up on screen. Prefer one flowing headline in everyday language. Skip vague teases, stacked dramatic fragments, and automatic film-name or "Movie Recap" suffixes. Give each alternative a different story angle. Read each aloud and check that a stranger can tell who did what and why it matters. When the thumbnail shows a relationship, try saying the surprising thing one person wants from the other in one conversational sentence. Leave the reason for viewers to discover.
+1. The selected upload title and two saved alternatives from the full-recap title workflow. Keep the reference links and observations in the editing notes.
 2. A copy-ready description with a specific premise, film name/year, full-spoiler notice, verified chapter timestamps from the final edit, and a brief relevant subscription invitation.
 3. A relevant comma-separated tag list within YouTube's 500-character tag budget. Do not pad it with unrelated popular titles.
 4. Three short thumbnail-text options and one concrete visual concept without excessive gore.
@@ -289,59 +292,9 @@ https://creativecommons.org/licenses/by/4.0/
 - This is licensed music requiring attribution, not a promise of no Content ID claims. Keep claim-release guidance in handoff notes when needed, not in the public description: https://www.scottbuckley.com.au/library/copyright-claims-release/
 - This preference applies only to full recaps. Do not change Reel instructions or rebuild existing exports for this documentation update.
 
-## Part B — Short recap for Instagram Reels
+## Part B — Square drama Short
 
-Only this part governs the Reel. Full-only duration, speed, clip ceiling, whole-picture zoom/flip and canvas rules do not apply.
-
-## Hard duration and story structure
-- EVERY final video must be at least 45.000 seconds and at most 75.000 seconds, inclusive, including all pauses, audio tails, transitions and closing frames. Aim for 45.5–74.5 seconds to leave encoding margin. This is a runtime requirement, separate from TTS playback speed.
-- Write a concise recap that establishes the protagonist, situation, threat and escalation, then stops at the beginning of the climax.
-- Do not show or narrate the climax's outcome, resolution, final defeat, survival outcome or ending.
-- Open immediately with a concrete, accurate hook from the film. Avoid generic scene-setting and misleading invented stakes.
-- Build curiosity through a specific unresolved decision or danger. A genuine prediction question is welcome. Do not promise a second part when none is planned.
-- Use few character names and plain, natural sentences. Remove secondary plots rather than packing the entire film into rushed narration.
-
-## Voice and timing
-- Use the user's selected consistent voice when provided. Otherwise use the established local narrator, Kokoro am_michael, without asking again. Disclose it as a local voice, not an exact Instagram-provided voice. If that voice is unavailable, report the missing dependency and ask only if a materially different substitute is needed.
-- Generate and measure narration BEFORE final picture editing.
-- TTS may be accelerated to 1.20x or 1.30x when useful. Maximum cumulative effective speed is 1.30x; record synthesis and postprocessing rates and never stack beyond the cap.
-- Retain natural punctuation and brief breathing pauses. Never cut words or final syllables to meet the limit.
-- Favor a slightly calmer delivery and an enjoyable watch over maximum information density. Speed increases are optional, not a target. Shorten the script and remove secondary details before accelerating speech or adding rapid cuts; use the available 45–75-second window for clear phrasing and breathing room.
-- Adjust the script and edit to fit the 45–75-second runtime. If too short, add useful setup or escalation before the climax, not filler or dead air. If too long, tighten the script without revealing the resolution. Keep the existing 1.30x maximum cumulative TTS speed.
-- Keep narration clear above quiet music. Original-film audio moments are optional; no long-form ten-break quota applies.
-
-## Picture
-- Render both short mixes on the same 1080 × 1920 black canvas for Instagram Reels and YouTube Shorts. Fill a central picture window roughly 1080 × 800, preserving proportions. Reframe each shot horizontally around the face, action or clue. Widen the framing when two subjects need to read together.
-- Default to original orientation and source colors. No mandatory horizontal flip or color grade.
-- Match every concrete spoken reference to the relevant shot at the phrase or slightly before it, including within-sentence changes.
-- Inspect exact source in-points and rendered shot boundaries. Avoid delayed reveals, blank frames, unrelated reverse angles and accidental spoilers.
-- Prefer purposeful moving footage. Optional smooth holds/pans/zooms must not shake, wobble or jitter.
-- Minimize end-frame freezes. Let relevant source footage continue naturally for most of each shot; do not routinely play a fraction of a second and freeze the remainder of a narration segment. Use a brief freeze only when it serves a specific emphasis or transition, and avoid repeated freezes across consecutive shots.
-- Slow the visual pace slightly. Let viewers recognize the setting, follow the action and digest each idea before changing scenes. Generally favor several seconds of continuous, relevant footage (often about 3–6 seconds, longer when useful), without enforcing a fixed shot length. Avoid habitual one-second cuts or rapid jumps between locations; brief cuts should be motivated by a specific action or reveal.
-- Choose source passages that remain relevant for the intended hold, including any cuts already inside the film. If a passage becomes unrelated or blurry, find a better continuous passage rather than routinely solving it with a long freeze. Preserve precise phrase-to-picture matching by simplifying narration and choosing shots that cover the whole idea; do not delay a required reveal to slow the cut rate.
-- Burn one selected hook into the upper black area and the word-aligned display captions into the lower black area. Use centered bold white sans-serif type, short balanced lines and generous margins. Check a phone-size preview including the longest cue, cuts and shots with off-center subjects. The silent-narration mix keeps the identical captioned picture.
-
-## Deliverables and verification
-- Deliver exactly two final MP4s: with narration, and identical picture/timing without narration. Retain music and selected original audio in the latter.
-- Keep intermediate videos inside _work.
-- Supply narration.txt, natural-phrase narration-TTS.srt and compact captions-display.srt. Preserve every narration word in both SRTs.
-- Align display captions to spoken words, split at natural phrases, use at most two short lines, avoid word-by-word flashing.
-- Verify both final media durations satisfy 45.000 <= duration <= 75.000 seconds, their pictures/timing match, all streams decode, sound has headroom, and SRT timestamps are sequential with no overlap.
-- Verify the final shot and final narrated line stop before the climax's outcome or resolution.
-- Complete the mandatory agent-owned review of the narrated vertical export before uploading, using the alternative checks above when continuous audiovisual perception is unavailable. Check that footage mostly keeps moving, freezes are brief and occasional, and scene changes allow comprehension. Inspect internal source cuts as well as edit boundaries. Correct narration that precedes its relevant footage and revise rushed sequences; runtime compliance alone does not establish an enjoyable pace. Handle review and corrections yourself, then proceed under existing upload authorization without requesting a user watch-through.
-- Report runtime, voice/rate, relevant limitations, and file links. If replacing narration using the no-narration export, recheck duration and alignment.
-- Reuse local tools; ask before paid services. Do not upload or publish without authorization.
-
-## Instagram description and on-screen hook
-- Include instagram-copy.txt with every Reel delivery.
-- Begin the copy-ready post caption with the film title and verified year, for example: "🎬 Colony (2026)". Follow it with a fuller story description in two or three natural paragraphs, roughly 120–200 words when useful.
-- Use specific plot context, character motivations, escalating danger and an unresolved dilemma. Avoid generic promotional filler.
-- Preserve the Reel's spoiler cutoff in the description too: no climax outcome, resolution or ending. Do not reveal additional late twists just to lengthen it.
-- Include a short relevant hashtag line and an optional genuine discussion question.
-- Choose the hook yourself. Pitch one strange thing that actually happens in the edit in words someone would say to a friend. Prefer a concrete action, object or question. Read it aloud. Include the exact chosen hook in instagram-copy.txt.
-- Hooks should be specific, accurate and intriguing, like the headline above the footage in the examples. Avoid generic "you won't believe" copy, invented stakes, ending spoilers or false part-two promises.
-- Keep the hook visible across the edit. Use one to three balanced lines and keep platform controls clear of the text.
-- Keep the hook separate from the narration and subtitle text. Deliver both editable SRTs alongside the finished captioned videos.
+Read and execute the bundled [drama Short workflow](references/drama-short-recap.md) whenever the request includes a Short or Reel. It governs story selection, writing, voice, dialogue, square framing, captions and rendering. A single invocation of this package is sufficient. Keep the script, editable ASS, narrated square master and `upload-copy.txt` in the Short output folder. Include separately labeled copy for YouTube Shorts and Instagram Reels. Use that master for each authorized destination after the mandatory parent review, and verify the Short's Related video when both YouTube uploads are published.
 
 ## Installation and invocation reference
 

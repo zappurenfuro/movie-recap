@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -74,7 +75,7 @@ def main():
     os.environ['HF_HUB_DISABLE_TELEMETRY'] = '1'
     os.environ['HF_HUB_DISABLE_PROGRESS_BARS'] = '1'
     import av
-    import imageio_ffmpeg
+    from edge_tts import Communicate
     import numpy as np
     import onnxruntime as ort
     import kokoro_onnx
@@ -101,8 +102,13 @@ def main():
         allow_patterns=['config.json', 'model.bin', 'tokenizer.json', 'vocabulary.txt'],
     )).resolve()
 
-    ffmpeg = str(Path(imageio_ffmpeg.get_ffmpeg_exe()).resolve())
+    # install.py runs this file with Python's isolated mode, which omits the script directory.
+    sys.path.insert(0, str(Path(__file__).resolve().parent / 'scripts'))
+    from render_drama_short import ffmpeg_executable, media_info
+    ffmpeg = ffmpeg_executable()
     subprocess.run([ffmpeg, '-version'], check=True, stdout=subprocess.DEVNULL)
+    # Validate the client and voice parameters without contacting the online speech service.
+    Communicate('Audio setup.', 'en-US-GuyNeural', rate='+10%')
     checks = root / 'checks'
     checks.mkdir(exist_ok=True)
     print('Testing Kokoro am_michael on CPU...', flush=True)
@@ -136,6 +142,8 @@ def main():
         if count < 24:
             raise RuntimeError('Test video is truncated')
     subprocess.run([ffmpeg, '-hide_banner', '-loglevel', 'error', '-i', str(video), '-f', 'null', '-'], check=True)
+    if not any(stream['codec_type'] == 'video' for stream in media_info(video)['streams']):
+        raise RuntimeError('Short renderer could not probe the test export')
     # Use PCM arrays to avoid decoder API differences across PyAV versions.
     pcm_path = checks / 'asr-16k.wav'
     subprocess.run([ffmpeg, '-hide_banner', '-loglevel', 'error', '-y', '-i', str(speech), '-ac', '1', '-ar', '16000', str(pcm_path)], check=True)
@@ -161,14 +169,17 @@ def main():
         'status': 'ready', 'verified_at': datetime.now(timezone.utc).isoformat(),
         'manifest_path': str(root / 'runtime.json'), 'runtime_dir': str(root),
         'python': sys.executable, 'python_version': sys.version.split()[0],
-        'ffmpeg': ffmpeg, 'media_probe': 'PyAV (no separate ffprobe executable required)',
+        'ffmpeg': ffmpeg, 'ffprobe': shutil.which('ffprobe'),
+        'media_probe': 'ffprobe' if shutil.which('ffprobe') else 'PyAV',
         'kokoro_model': str(kokoro_dir / 'kokoro-v1.0.onnx'),
         'kokoro_voices': str(kokoro_dir / 'voices-v1.0.bin'), 'voice': 'am_michael',
         'whisper_model': str(whisper_dir), 'whisper_revision': WHISPER_REVISION,
         'source_whisper_model': str(source_whisper_dir), 'source_whisper_revision': SOURCE_WHISPER_REVISION,
         'default_compute': 'cpu', 'requirements_sha256': args.requirements_sha256,
         'packages': {d.metadata['Name']: d.version for d in importlib.metadata.distributions()},
-        'checks': {'tts': 'passed', 'h264_aac_decode': 'passed', 'asr_word_timing': 'passed', 'multilingual_model_load_and_english_smoke': 'passed', 'transcript': transcript},
+        'checks': {'tts': 'passed', 'edge_tts_client': 'configured locally; online voice not contacted',
+                   'short_media_tools': 'passed', 'h264_aac_decode': 'passed', 'asr_word_timing': 'passed',
+                   'multilingual_model_load_and_english_smoke': 'passed', 'transcript': transcript},
     }
     temporary = root / 'runtime.json.part'
     temporary.write_text(json.dumps(manifest, indent=2), encoding='utf8')

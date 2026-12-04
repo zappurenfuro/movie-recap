@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0
+
+- Research successful long-form recaps of the same film and draft three original, conversational titles. Pick the title that best fits the opening and thumbnail, save the other two for later, and keep the title fixed during the three-thumbnail test.
+- Replace the short vertical preview and its second audio mix with one narrated square drama Short. The package includes the story and caption workflow, a GPU-first picture renderer with CPU fallback, an editable ASS file and upload copy for both short-form destinations.
+- Add Edge TTS support for the Short narrator. The full recap retains its separate narration, subtitle tracks and thumbnail package. Publishing remains a separate opt-in.
+
 ## 1.3.0
 
 - Require agent-owned review of every final narrated export before uploading, including normal-speed audiovisual review when supported and a documented alternative covering complete decoding, ASR, script comprehension and timed scene inspection otherwise. Fix narration that gets ahead of the footage and recheck corrected exports; routine review is not delegated to the user.

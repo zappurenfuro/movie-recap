@@ -87,6 +87,7 @@ def main():
         print('Prerequisite: 64-bit Python 3.11-3.13. Isolated runtime:', args.runtime_dir.expanduser().resolve())
         print((source.parent / 'requirements-runtime.txt').read_text(encoding='utf8').strip())
         print('Also installs their transitive dependencies, FFmpeg via imageio-ffmpeg, Kokoro v1.0 ONNX/voices, and pinned Whisper base + base.en models.')
+        print('Square Shorts use Microsoft Edge online speech for the authored narration text. Setup verifies the client locally. Media stays local. System FFmpeg is preferred when compatible, with imageio-ffmpeg as fallback. Probing uses ffprobe or PyAV.')
         print('Network: PyPI, GitHub and Hugging Face. Allow roughly 3 GB plus editing space. No paid services, system PATH or CUDA changes.')
         print('Exact transitive versions depend on platform and package resolution; the list above contains the declared pinned dependencies.')
     setup_path = root / '.movie-recap' / 'setup.json'
@@ -143,7 +144,7 @@ def main():
         print('Existing private publishing preferences preserved.')
     print('Claude Code: /movie-recap Lucky | Codex: $movie-recap Lucky')
     if runtime:
-        print('Media runtime verified: FFmpeg, Kokoro am_michael, Whisper, and a narrated test MP4.')
+        print('Media runtime verified: FFmpeg, media probing, Kokoro, Whisper, Edge TTS client and a narrated test MP4.')
     elif args.skill_only:
         print('Skill-only installation: rendering tools and voice models were not installed or verified.')
     print('Reopen your session if the skill does not appear.')
