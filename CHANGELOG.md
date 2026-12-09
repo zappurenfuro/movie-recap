@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0
+
+- Full recaps are now cut sentence by sentence: every named person, object and action is on screen as it is said. Adds `references/sync-editing.md` and `scripts/beat_sheet.py` (contact sheets, beat specs, pre-render checks, per-sentence QA and black-stretch detection).
+- New storytelling rules: explain how things work, present tense, role labels instead of many names, a small problem every 90-120 seconds, and no narrated action the film does not show.
+- Cleaner picture by default: native, unflipped and uncropped, with no routine freeze zooms. Adds brief character nameplates, a film title in the letterbox bar and 2.5-3.5 second median pacing.
+- Optional paid ElevenLabs narrator (`scripts/synth_elevenlabs.py`) with a cost preview and explicit approval. Kokoro stays the default.
+- Source subtitles are checked and retimed against the actual cut (`references/source-subtitles.md`, `scripts/retime_source_srt.py`).
+
 ## 2.0.0
 
 - Research successful long-form recaps of the same film and draft three original, conversational titles. Pick the title that best fits the opening and thumbnail, save the other two for later, and keep the title fixed during the three-thumbnail test.
