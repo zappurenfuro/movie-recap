@@ -238,10 +238,12 @@ def render_shot(source, shot, out_mp4, size, fps, hflip, idx, encoder):
         vfilters.append("hflip")
 
     # Build filter_complex if blurs are requested, else simple -vf
+    # Read slightly past the planned end: a 24 fps source otherwise yields one frame short after
+    # the fps filter, and the loss accumulates into audible drift. -frames:v below is the exact limit.
     cmd = [
         "ffmpeg", "-y", "-v", "error",
         "-ss", f"{src_in:.4f}",
-        "-t", f"{dur:.4f}",
+        "-t", f"{dur + 0.15:.4f}",
         "-i", source,
     ]
 
@@ -272,7 +274,7 @@ def render_shot(source, shot, out_mp4, size, fps, hflip, idx, encoder):
         gain_db = float(shot.get("orig_audio_db", 0.0))
         cmd += [
             "-map", "0:a:0?",
-            "-af", f"aresample=48000,volume={gain_db}dB,afade=t=in:d=0.04,afade=t=out:st={max(0, dur-0.05):.4f}:d=0.05",
+            "-af", f"aresample=48000,atrim=end={dur:.6f},volume={gain_db}dB,afade=t=in:d=0.04,afade=t=out:st={max(0, dur-0.05):.4f}:d=0.05",
             "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k",
         ]
     else:
@@ -282,20 +284,40 @@ def render_shot(source, shot, out_mp4, size, fps, hflip, idx, encoder):
     cmd += [
         *video_options(encoder),
         "-pix_fmt", "yuv420p",
-        "-frames:v", str(exact_frames),
-        "-t", f"{dur:.4f}",
+        "-frames:v", str(exact_frames),  # no output -t: it would cut video by timestamp and lose a frame
         out_mp4,
     ]
     run_picture_encode(cmd, encoder)
 
 
-def assemble_video(shot_files, shots, default_xfade, out_video, encoder):
+def effective_xfade(xf, dur_k, g_len, fps):
+    """Dissolve length actually used: clamped as before, then snapped to whole frames."""
+    xf = max(1.0 / fps, min(xf, dur_k * 0.4, g_len * 0.4))
+    return max(1, round(xf * fps)) / fps
+
+
+def planned_frame_count(shots, default_xfade, fps):
+    """Frames the manifest asks for, with every shot and dissolve on whole frames."""
+    durs = [max(1, round(float(s["duration"]) * fps)) / fps for s in shots]
+    total, g_len = 0.0, durs[0]
+    for i in range(1, len(shots)):
+        xf = float(shots[i].get("xfade", default_xfade))
+        if xf <= 0.01:
+            total += g_len
+            g_len = durs[i]
+        else:
+            g_len = g_len - effective_xfade(xf, durs[i], g_len, fps) + durs[i]
+    return round((total + g_len) * fps)
+
+
+def assemble_video(shot_files, shots, default_xfade, out_video, encoder, fps):
     if len(shot_files) == 1:
         shutil.copy2(shot_files[0], out_video)
         return float(shots[0]["duration"])
 
-    # Probe exact actual durations of each rendered shot so xfade offsets never drift
-    actual_durs = [float(media_info(path)["format"]["duration"]) for path in shot_files]
+    # Probe each rendered shot and snap to whole frames (ffprobe reports millisecond-truncated
+    # durations) so xfade offsets never drift.
+    actual_durs = [round(float(media_info(path)["format"]["duration"]) * fps) / fps for path in shot_files]
 
     # Partition into contiguous xfade groups separated by hard cuts (xfade <= 0.01)
     groups = []
@@ -335,10 +357,10 @@ def assemble_video(shot_files, shots, default_xfade, out_video, encoder):
             shot_idx = idxs[k]
             xf = float(shots[shot_idx].get("xfade", default_xfade))
             dur_k = actual_durs[shot_idx]
-            xf = max(0.02, min(xf, dur_k * 0.4, g_len * 0.4))
+            xf = effective_xfade(xf, dur_k, g_len, fps)
             offset = max(0.0, g_len - xf)
             out_lbl = f"v{k}"
-            fc.append(f"[{cur_v}][s{k}]xfade=transition=fade:duration={xf:.4f}:offset={offset:.4f}[{out_lbl}]")
+            fc.append(f"[{cur_v}][s{k}]xfade=transition=fade:duration={xf:.6f}:offset={offset:.6f}[{out_lbl}]")
             g_len = offset + dur_k
             cur_v = out_lbl
 
@@ -373,13 +395,18 @@ def assemble_video(shot_files, shots, default_xfade, out_video, encoder):
     return total_len
 
 
-def build_orig_audio_track(shot_files, shots, default_xfade, total_dur, out_wav):
+def build_orig_audio_track(shot_files, shots, default_xfade, total_dur, out_wav, fps):
     """Align any kept original-audio dialogue/SFX clips onto the assembled video timeline."""
     active = []
-    cursor = 0.0
+    cursor = g_len = 0.0
     for i, s in enumerate(shots):
-        dur = float(s["duration"])
+        dur = max(1, round(float(s["duration"]) * fps)) / fps
         xf = float(s.get("xfade", default_xfade)) if i > 0 else 0.0
+        if xf > 0.01:
+            xf = effective_xfade(xf, dur, g_len, fps)
+            g_len = g_len - xf + dur
+        else:
+            xf, g_len = 0.0, dur
         start = max(0.0, cursor - xf)
         if s.get("keep_orig_audio", False):
             active.append((shot_files[i], start, dur))
@@ -403,7 +430,14 @@ def build_orig_audio_track(shot_files, shots, default_xfade, total_dur, out_wav)
     return True
 
 
-def validate_output(path):
+def count_video_frames(path):
+    out = run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
+               "-show_entries", "stream=nb_read_frames", "-of", "default=nw=1:nk=1", path],
+              check=False).stdout.strip()
+    return int(out) if out.isdigit() else None
+
+
+def validate_output(path, planned_frames=None, assembled_frames=None):
     info = media_info(path)
     vs = next(s for s in info["streams"] if s["codec_type"] == "video")
     aus = next(s for s in info["streams"] if s["codec_type"] == "audio")
@@ -429,10 +463,19 @@ def validate_output(path):
         "true_peak_dbtp": grab(r"Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS"),
         "audio": f"{aus['codec_name']} {aus['sample_rate']}Hz {aus['channels']}ch",
     }
+    if planned_frames is not None:
+        actual = count_video_frames(path)
+        report["frames_expected"] = planned_frames
+        report["frames_actual"] = actual
+        report["timeline_ok"] = actual is not None and abs(actual - planned_frames) <= 1
     print("\n=== VALIDATION REPORT ===")
     print(json.dumps(report, indent=2))
     if not report["shorts_3min_ok"]:
         print("Outside the skill's 120.0–179.5 second production window.", file=sys.stderr)
+    if report.get("timeline_ok") is False:
+        print(f"TIMELINE MISMATCH: the manifest plans {planned_frames} frames but the export has "
+              f"{report['frames_actual']}. Picture and the narration/caption timeline have drifted "
+              "apart; do not publish until this is resolved.", file=sys.stderr)
     return report
 
 
@@ -476,11 +519,11 @@ def render_project(cfg, args, size, fps, encoder):
 
         # 2. Assemble video track with cross-dissolves
         raw_vid = os.path.join(work, "assembled.mp4")
-        total_dur = assemble_video(shot_files, shots, default_xfade, raw_vid, encoder)
+        total_dur = assemble_video(shot_files, shots, default_xfade, raw_vid, encoder, fps)
 
         # 3. Assemble audio stems (VO + kept original dialogue/SFX + auto-ducked BGM)
         orig_wav = os.path.join(work, "orig_audio.wav")
-        has_orig = build_orig_audio_track(shot_files, shots, default_xfade, total_dur, orig_wav)
+        has_orig = build_orig_audio_track(shot_files, shots, default_xfade, total_dur, orig_wav, fps)
         vo_path = cfg.get("vo_audio")
         bgm_path = cfg.get("bgm_audio")
 
@@ -561,7 +604,9 @@ def render_project(cfg, args, size, fps, encoder):
             args.output,
         ]
         run_picture_encode(final_cmd, encoder)
-        validate_output(args.output)
+        report = validate_output(args.output, planned_frame_count(shots, default_xfade, fps))
+        if report.get("timeline_ok") is False:
+            sys.exit(3)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
