@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.1
+
+- Fix a renderer bug that lost one frame on some shots cut from 24 fps footage, which let the picture drift up to 0.2 s behind the narration and captions. Shots now read slightly past their end and are limited by frame count; dissolves snap to whole frames. The renderer compares the export with the manifest's planned frame count, reports `frames_expected` and `frames_actual`, and exits with code 3 on a mismatch.
+- Add `scripts/check_short.py`, a one-command technical review for a finished Short: decode, spec, loudness, frame count, hard-cut positions, caption rules and an optional narration-versus-script transcription check, with a review record and SHA-256.
+- Shorten the Short workflow without cutting a check: a claims table against the film's timeline before synthesis, subtitle-cue break edges for non-English audio, whole-frame timelines, resynthesizing only changed blocks, and caption cues that never end on a function word.
+
 ## 2.1.0
 
 - Full recaps are now cut sentence by sentence: every named person, object and action is on screen as it is said. Adds `references/sync-editing.md` and `scripts/beat_sheet.py` (contact sheets, beat specs, pre-render checks, per-sentence QA and black-stretch detection).
